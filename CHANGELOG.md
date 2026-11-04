@@ -1,4 +1,12 @@
 # CARBON CHANGELOG
+## [0.1.16] - 2026-11-04
+### 🐛 Bug Fixes
+- ✓ resolve fireball projectile firing, 360-degree dash aiming, standalone PCK bundling, and fullscreen mode ([`7d1fa9e`](https://github.com/sol-vin/soulantern/commit/7d1fa9e))
+
+### 🛠️ Chores & Tooling
+- • **[DEPS]** upgrade Lapis and Godot target to 4.8-beta1 (v0.1.11) ([`802dac0`](https://github.com/sol-vin/soulantern/commit/802dac0))
+
+---
 ## [0.1.15] - 2026-10-28
 ### 🐛 Bug Fixes
 - ✓ resolve fireball projectile firing, 360-degree dash aiming, standalone PCK bundling, and fullscreen mode ([`7d1fa9e`](https://github.com/sol-vin/soulantern/commit/7d1fa9e))
