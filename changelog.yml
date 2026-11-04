@@ -23,9 +23,31 @@ settings:
       title: "\U0001F6E0️ Chores & Tooling"
       bullet: •
 releases:
-- version: 0.1.16
+- version: 0.1.17
   date: "2026-11-04"
   status: active
+  entries:
+  - type: fix
+    description: resolve fireball projectile firing, 360-degree dash aiming, standalone
+      PCK bundling, and fullscreen mode
+    bullet: ✓
+    hash: 7d1fa9e
+    author: Ian Rash
+  - type: chore
+    description: upgrade Lapis and Godot target to 4.8-beta1 (v0.1.11)
+    bullet: •
+    badge: '[DEPS]'
+    hash: 802dac0
+    author: Ian Rash
+  - type: chore
+    description: upgrade Lapis to Godot 4.8-beta2
+    bullet: •
+    badge: '[DEPS]'
+    hash: "6373246"
+    author: Ian Rash
+- version: 0.1.16
+  date: "2026-11-04"
+  status: released
   entries:
   - type: fix
     description: resolve fireball projectile firing, 360-degree dash aiming, standalone

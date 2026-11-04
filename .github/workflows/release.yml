@@ -124,10 +124,35 @@ jobs:
           key: crystal-cache-linux-${{ runner.os }}-${{ hashFiles('shard.yml', 'shard.lock') }}
           restore-keys: |
             crystal-cache-linux-${{ runner.os }}-
-      - name: Install Dependencies
+      - name: Install Dependencies & Stage Lapis Engine
+        shell: bash
         run: |
-          sudo apt-get update && sudo apt-get install -y lld libgc-dev
-          shards install || true
+          NEEDS_VLC=0
+          if [ -d "ext/libvlc" ] || grep -qiE "emerald|libvlc" shard.yml 2>/dev/null; then NEEDS_VLC=1; fi
+          if [ "$NEEDS_VLC" = "1" ]; then
+            sudo apt-get update && sudo apt-get install -y libgc-dev libxml2-dev libvlc-dev vlc-plugin-base
+          else
+            sudo apt-get update && sudo apt-get install -y libgc-dev libxml2-dev
+          fi
+          if [ ! -e "/usr/lib/x86_64-linux-gnu/libxml2.so.2" ]; then
+            XML_LIB=$(find /usr/lib/x86_64-linux-gnu -name "libxml2.so*" 2>/dev/null | head -n 1)
+            [ -n "$XML_LIB" ] && sudo ln -sf "$XML_LIB" /usr/lib/x86_64-linux-gnu/libxml2.so.2 2>/dev/null || true
+          fi
+          GODOT_VER=$(sed -n 's/.*version:[[:space:]]*["'"'"']\?\([^"'"'"']\+\)["'"'"']\?.*/\1/p' godot-version.yml 2>/dev/null | tr -d '\r\n[:space:]')
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
+          if [ ! -f "lib/lapis/src/lapis.cr" ] && [ -f "shard.yml" ] && grep -q "path:[[:space:]]*lib/lapis" shard.yml; then
+            printf "dependencies:\n  lapis:\n    github: sol-vin/lapis\n    branch: %s\n" "$GODOT_VER" > shard.override.yml
+            rm -f shard.lock
+          fi
+          shards install --skip-postinstall || shards install || true
+          if [ ! -f "lib/lapis/src/lapis.cr" ]; then
+            rm -rf lib/lapis && mkdir -p lib
+            git clone --depth 1 --branch "$GODOT_VER" https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 --branch 4.8-beta2 https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 https://github.com/sol-vin/lapis.git lib/lapis
+            (cd lib/lapis && (shards install --skip-postinstall || shards install || true))
+            [ -d "lib/lapis/lib" ] && (cp -rn lib/lapis/lib/* lib/ 2>/dev/null || cp -r lib/lapis/lib/* lib/ 2>/dev/null || true)
+          fi
       - name: Run Specifications
         run: |
           crystal spec
@@ -150,9 +175,34 @@ jobs:
           key: crystal-cache-macos-${{ runner.os }}-${{ hashFiles('shard.yml', 'shard.lock') }}
           restore-keys: |
             crystal-cache-macos-${{ runner.os }}-
-      - name: Install Dependencies
+      - name: Install Dependencies & Stage Lapis Engine
+        shell: bash
         run: |
-          shards install || true
+          if [ -d "ext/libvlc" ] || grep -qiE "emerald|libvlc" shard.yml 2>/dev/null; then
+            brew install --cask vlc 2>/dev/null || true
+            if [ -d "/Applications/VLC.app/Contents/MacOS/lib" ]; then
+              sudo mkdir -p /usr/local/lib
+              sudo ln -sf /Applications/VLC.app/Contents/MacOS/lib/libvlc*.dylib /usr/local/lib/ 2>/dev/null || true
+              ln -sf /Applications/VLC.app/Contents/MacOS/lib/libvlc*.dylib /opt/homebrew/lib/ 2>/dev/null || true
+              echo "LIBRARY_PATH=/Applications/VLC.app/Contents/MacOS/lib:/opt/homebrew/lib:/usr/local/lib" >> "$GITHUB_ENV"
+              echo "DYLD_LIBRARY_PATH=/Applications/VLC.app/Contents/MacOS/lib:/opt/homebrew/lib:/usr/local/lib" >> "$GITHUB_ENV"
+            fi
+          fi
+          GODOT_VER=$(sed -n 's/.*version:[[:space:]]*["'"'"']\?\([^"'"'"']\+\)["'"'"']\?.*/\1/p' godot-version.yml 2>/dev/null | tr -d '\r\n[:space:]')
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
+          if [ ! -f "lib/lapis/src/lapis.cr" ] && [ -f "shard.yml" ] && grep -q "path:[[:space:]]*lib/lapis" shard.yml; then
+            printf "dependencies:\n  lapis:\n    github: sol-vin/lapis\n    branch: %s\n" "$GODOT_VER" > shard.override.yml
+            rm -f shard.lock
+          fi
+          shards install --skip-postinstall || shards install || true
+          if [ ! -f "lib/lapis/src/lapis.cr" ]; then
+            rm -rf lib/lapis && mkdir -p lib
+            git clone --depth 1 --branch "$GODOT_VER" https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 --branch 4.8-beta2 https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 https://github.com/sol-vin/lapis.git lib/lapis
+            (cd lib/lapis && (shards install --skip-postinstall || shards install || true))
+            [ -d "lib/lapis/lib" ] && (cp -rn lib/lapis/lib/* lib/ 2>/dev/null || cp -r lib/lapis/lib/* lib/ 2>/dev/null || true)
+          fi
       - name: Run Specifications
         run: |
           crystal spec
@@ -175,10 +225,40 @@ jobs:
           key: crystal-cache-windows-${{ runner.os }}-${{ hashFiles('shard.yml', 'shard.lock') }}
           restore-keys: |
             crystal-cache-windows-${{ runner.os }}-
-      - name: Install Dependencies
+      - name: Install Dependencies & Stage Lapis Engine
+        shell: bash
+        run: |
+          GODOT_VER=$(sed -n 's/.*version:[[:space:]]*["'"'"']\?\([^"'"'"']\+\)["'"'"']\?.*/\1/p' godot-version.yml 2>/dev/null | tr -d '\r\n[:space:]')
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
+          if [ ! -f "lib/lapis/src/lapis.cr" ] && [ -f "shard.yml" ] && grep -q "path:[[:space:]]*lib/lapis" shard.yml; then
+            printf "dependencies:\n  lapis:\n    github: sol-vin/lapis\n    branch: %s\n" "$GODOT_VER" > shard.override.yml
+            rm -f shard.lock
+          fi
+          shards install --skip-postinstall || shards install || true
+          if [ ! -f "lib/lapis/src/lapis.cr" ]; then
+            rm -rf lib/lapis && mkdir -p lib
+            git clone --depth 1 --branch "$GODOT_VER" https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 --branch 4.8-beta2 https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 https://github.com/sol-vin/lapis.git lib/lapis
+            (cd lib/lapis && (shards install --skip-postinstall || shards install || true))
+            [ -d "lib/lapis/lib" ] && (cp -rn lib/lapis/lib/* lib/ 2>/dev/null || cp -r lib/lapis/lib/* lib/ 2>/dev/null || true)
+          fi
+      - name: Install Native Runtime Dependencies (Windows)
         shell: pwsh
         run: |
-          shards install
+          $needsVlc = (Test-Path "ext/libvlc") -or ((Test-Path "shard.yml") -and ((Get-Content "shard.yml" -Raw) -match "(?i)(emerald|libvlc)"))
+          if ($needsVlc) {
+            if (-not (Test-Path "C:\Program Files\VideoLAN\VLC\libvlc.dll")) {
+              choco install vlc -y --no-progress
+            }
+            if (Test-Path "C:\Program Files\VideoLAN\VLC") {
+              "C:\Program Files\VideoLAN\VLC" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+              New-Item -ItemType Directory -Force -Path "bin" | Out-Null
+              Copy-Item "C:\Program Files\VideoLAN\VLC\libvlc.dll" "bin\" -Force -ErrorAction SilentlyContinue
+              Copy-Item "C:\Program Files\VideoLAN\VLC\libvlccore.dll" "bin\" -Force -ErrorAction SilentlyContinue
+              (Resolve-Path "bin").Path | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+            }
+          }
       - name: Run Specifications
         shell: pwsh
         run: |
@@ -236,8 +316,19 @@ jobs:
           crystal: 1.21.0
       - name: Install Build Dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y lld libgc-dev wget unzip
+          NEEDS_VLC=0
+          if [ -d "ext/libvlc" ] || grep -qiE "emerald|libvlc" shard.yml 2>/dev/null; then NEEDS_VLC=1; fi
+          if [ "$NEEDS_VLC" = "1" ]; then
+            sudo apt-get update && sudo apt-get install -y libgc-dev libxml2-dev libvlc-dev vlc-plugin-base wget unzip curl
+          else
+            sudo apt-get update && sudo apt-get install -y libgc-dev libxml2-dev wget unzip curl
+          fi
+          if [ ! -e "/usr/lib/x86_64-linux-gnu/libxml2.so.2" ]; then
+            XML_LIB=$(find /usr/lib/x86_64-linux-gnu -name "libxml2.so*" 2>/dev/null | head -n 1)
+            [ -n "$XML_LIB" ] && sudo ln -sf "$XML_LIB" /usr/lib/x86_64-linux-gnu/libxml2.so.2 2>/dev/null || true
+          fi
       - name: Setup Godot Engine
+        continue-on-error: true
         uses: appsinacup/action_setup_godot@main
         with:
           repo: godotengine/godot-builds
@@ -246,12 +337,21 @@ jobs:
       - name: Configure Godot Executable (Linux)
         shell: bash
         run: |
+          GODOT_VER="${{ needs.init-release.outputs.godot_version }}"
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
           if [ -n "$GODOT4" ] && [ -f "$GODOT4" ]; then
             cp "$GODOT4" ./godot
           elif [ -n "$GODOT4_BIN" ] && [ -f "$GODOT4_BIN" ]; then
             cp "$GODOT4_BIN" ./godot
           elif command -v godot >/dev/null 2>&1; then
             cp "$(command -v godot)" ./godot
+          else
+            curl -fsSL "https://github.com/sol-vin/lapis/releases/download/${GODOT_VER}/Godot_v${GODOT_VER}_linux.x86_64.zip" -o godot.zip || \
+            curl -fsSL "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VER}/Godot_v${GODOT_VER}_linux.x86_64.zip" -o godot.zip
+            unzip -q -o godot.zip
+            found_bin=$(find . -maxdepth 2 -name "Godot_v*linux.x86_64" | head -n 1)
+            [ -n "$found_bin" ] && mv "$found_bin" ./godot || mv "Godot_v${GODOT_VER}_linux.x86_64" ./godot
+            rm -f godot.zip
           fi
           chmod +x ./godot || true
           echo "$(pwd)" >> "$GITHUB_PATH"
@@ -260,15 +360,37 @@ jobs:
       - name: Ensure Lapis CLI & Bridge
         shell: bash
         run: |
-          shards install || true
+          GODOT_VER="${{ needs.init-release.outputs.godot_version }}"
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
+          if [ ! -f "lib/lapis/src/lapis.cr" ] && [ -f "shard.yml" ] && grep -q "path:[[:space:]]*lib/lapis" shard.yml; then
+            printf "dependencies:\n  lapis:\n    github: sol-vin/lapis\n    branch: %s\n" "$GODOT_VER" > shard.override.yml
+            rm -f shard.lock
+          fi
+          shards install --skip-postinstall || shards install || true
+          if [ ! -f "lib/lapis/src/lapis.cr" ]; then
+            rm -rf lib/lapis && mkdir -p lib
+            git clone --depth 1 --branch "$GODOT_VER" https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 --branch 4.8-beta2 https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 https://github.com/sol-vin/lapis.git lib/lapis
+            (cd lib/lapis && (shards install --skip-postinstall || shards install || true))
+            [ -d "lib/lapis/lib" ] && (cp -rn lib/lapis/lib/* lib/ 2>/dev/null || cp -r lib/lapis/lib/* lib/ 2>/dev/null || true)
+          fi
           mkdir -p tools_bin
           if [ ! -f "tools_bin/lapis" ]; then
             echo "Fetching standalone Lapis CLI and bridge for Linux..."
-            wget -q https://github.com/sol-vin/lapis/releases/latest/download/lapis-linux-x86_64.tar.gz -O lapis.tar.gz 2>/dev/null || true
+            curl -fsSL "https://github.com/sol-vin/lapis/releases/download/${GODOT_VER}/lapis-linux-x86_64.tar.gz" -o lapis.tar.gz 2>/dev/null || \
+            curl -fsSL "https://github.com/sol-vin/lapis/releases/latest/download/lapis-linux-x86_64.tar.gz" -o lapis.tar.gz 2>/dev/null || true
             if [ -f "lapis.tar.gz" ] && [ -s "lapis.tar.gz" ]; then
               tar -xzf lapis.tar.gz -C tools_bin/
               chmod +x tools_bin/lapis
-            elif [ -f "lib/lapis/tools/lapis/src/lapis.cr" ]; then
+              rm -f lapis.tar.gz
+              if ! ./tools_bin/lapis --version >/dev/null 2>&1; then
+                rm -f tools_bin/lapis
+              fi
+            fi
+            if [ ! -f "tools_bin/lapis" ] && [ -f "lib/lapis/tools/lapis/src/lapis.cr" ]; then
+              ROOT_DIR="$(pwd)"
+              (cd lib/lapis/tools/lapis && (shards install --skip-postinstall || shards install || true) && crystal build src/lapis.cr -o "$ROOT_DIR/tools_bin/lapis" --no-debug) || \
               crystal build lib/lapis/tools/lapis/src/lapis.cr -o tools_bin/lapis
             fi
           fi
@@ -280,13 +402,13 @@ jobs:
       - name: Build Game Binary (Release)
         shell: bash
         run: |
-          shards install || true
-          mkdir -p lib && touch lib/.gdignore
-          mkdir -p bin && touch bin/.gdignore
           GAME_NAME="${{ needs.init-release.outputs.game_name }}"
-          if [ -z "$GAME_NAME" ]; then GAME_NAME="soulantern"; fi
+          if [ -z "$GAME_NAME" ]; then GAME_NAME="game"; fi
           echo "Building and packaging standalone playable game $GAME_NAME for Linux with embedded PCK..."
           lapis package game -p . -n "$GAME_NAME" -r --embed-pck -f
+          if [ -d "ext/libvlc" ] || grep -qiE "emerald|libvlc" shard.yml 2>/dev/null; then
+            cp -f /usr/lib/x86_64-linux-gnu/libvlc*.so* bin/ 2>/dev/null || true
+          fi
           rm -f bin/lapis bin/lapis.exe bin/lapis.tar.gz bin/lapis.zip || true
 
       - name: Upload Core Binaries (Linux)
@@ -308,23 +430,91 @@ jobs:
         uses: crystal-lang/install-crystal@v1
         with:
           crystal: 1.21.0
+      - name: Install Native Dependencies (macOS)
+        shell: bash
+        run: |
+          if [ -d "ext/libvlc" ] || grep -qiE "emerald|libvlc" shard.yml 2>/dev/null; then
+            brew install --cask vlc 2>/dev/null || true
+            if [ -d "/Applications/VLC.app/Contents/MacOS/lib" ]; then
+              sudo mkdir -p /usr/local/lib
+              sudo ln -sf /Applications/VLC.app/Contents/MacOS/lib/libvlc*.dylib /usr/local/lib/ 2>/dev/null || true
+              ln -sf /Applications/VLC.app/Contents/MacOS/lib/libvlc*.dylib /opt/homebrew/lib/ 2>/dev/null || true
+              echo "LIBRARY_PATH=/Applications/VLC.app/Contents/MacOS/lib:/opt/homebrew/lib:/usr/local/lib" >> "$GITHUB_ENV"
+              echo "DYLD_LIBRARY_PATH=/Applications/VLC.app/Contents/MacOS/lib:/opt/homebrew/lib:/usr/local/lib" >> "$GITHUB_ENV"
+            fi
+          fi
       - name: Setup Godot Engine
+        continue-on-error: true
         uses: appsinacup/action_setup_godot@main
         with:
           repo: godotengine/godot-builds
           version: ${{ needs.init-release.outputs.godot_version }}
           enable_cache: true
+      - name: Configure Godot Executable (macOS)
+        shell: bash
+        run: |
+          GODOT_VER="${{ needs.init-release.outputs.godot_version }}"
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
+          if [ -n "$GODOT4" ] && [ -f "$GODOT4" ]; then
+            cp "$GODOT4" ./godot
+            chmod +x ./godot
+          elif [ -n "$GODOT4_BIN" ] && [ -f "$GODOT4_BIN" ]; then
+            cp "$GODOT4_BIN" ./godot
+            chmod +x ./godot
+          elif command -v godot >/dev/null 2>&1; then
+            cp "$(command -v godot)" ./godot
+            chmod +x ./godot
+          else
+            MAC_ARCH="$(uname -m)"
+            [ "$MAC_ARCH" != "arm64" ] && [ "$MAC_ARCH" != "x86_64" ] && MAC_ARCH="arm64"
+            echo "Fallback: Downloading Godot ${GODOT_VER} macos (${MAC_ARCH})..."
+            for SUFFIX in "macos.${MAC_ARCH}.zip" "macos.arm64.zip" "macos.universal.zip" "macos.x86_64.zip"; do
+              if curl -fsSL "https://github.com/sol-vin/lapis/releases/download/${GODOT_VER}/Godot_v${GODOT_VER}_${SUFFIX}" -o godot.zip || \
+                 curl -fsSL "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VER}/Godot_v${GODOT_VER}_${SUFFIX}" -o godot.zip; then
+                [ -s godot.zip ] && break
+              fi
+            done
+            unzip -q -o godot.zip
+            if [ -d "Godot.app" ]; then
+              xattr -dr com.apple.quarantine "Godot.app" 2>/dev/null || true
+              codesign --force --deep --sign - "Godot.app" 2>/dev/null || true
+              printf '#!/usr/bin/env bash\nexec "%s" "$@"\n' "$(pwd)/Godot.app/Contents/MacOS/Godot" > ./godot
+            else
+              app_bin=$(find . -maxdepth 4 -name "Godot" -perm +111 -type f 2>/dev/null | head -n 1)
+              [ -n "$app_bin" ] && cp "$app_bin" ./godot || true
+            fi
+            chmod +x ./godot 2>/dev/null || true
+            rm -f godot.zip
+          fi
+          echo "$(pwd)" >> "$GITHUB_PATH"
+          ./godot --version || true
       - name: Ensure Lapis CLI & Bridge
         shell: bash
         run: |
-          shards install || true
+          GODOT_VER="${{ needs.init-release.outputs.godot_version }}"
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
+          if [ ! -f "lib/lapis/src/lapis.cr" ] && [ -f "shard.yml" ] && grep -q "path:[[:space:]]*lib/lapis" shard.yml; then
+            printf "dependencies:\n  lapis:\n    github: sol-vin/lapis\n    branch: %s\n" "$GODOT_VER" > shard.override.yml
+            rm -f shard.lock
+          fi
+          shards install --skip-postinstall || shards install || true
+          if [ ! -f "lib/lapis/src/lapis.cr" ]; then
+            rm -rf lib/lapis && mkdir -p lib
+            git clone --depth 1 --branch "$GODOT_VER" https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 --branch 4.8-beta2 https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 https://github.com/sol-vin/lapis.git lib/lapis
+            (cd lib/lapis && (shards install --skip-postinstall || shards install || true))
+            [ -d "lib/lapis/lib" ] && (cp -rn lib/lapis/lib/* lib/ 2>/dev/null || cp -r lib/lapis/lib/* lib/ 2>/dev/null || true)
+          fi
           mkdir -p tools_bin
           if [ ! -f "tools_bin/lapis" ]; then
             echo "Fetching standalone Lapis CLI and bridge for macOS..."
-            wget -q https://github.com/sol-vin/lapis/releases/latest/download/lapis-macos.zip -O lapis.zip 2>/dev/null || true
+            curl -fsSL "https://github.com/sol-vin/lapis/releases/download/${GODOT_VER}/lapis-macos.zip" -o lapis.zip 2>/dev/null || \
+            curl -fsSL "https://github.com/sol-vin/lapis/releases/latest/download/lapis-macos.zip" -o lapis.zip 2>/dev/null || true
             if [ -f "lapis.zip" ] && [ -s "lapis.zip" ]; then
-              unzip -q lapis.zip -d tools_bin/
+              unzip -q -o lapis.zip -d tools_bin/
               chmod +x tools_bin/lapis
+              rm -f lapis.zip
             elif [ -f "lib/lapis/tools/lapis/src/lapis.cr" ]; then
               crystal build lib/lapis/tools/lapis/src/lapis.cr -o tools_bin/lapis
             fi
@@ -337,11 +527,8 @@ jobs:
       - name: Build Game Binary (Release)
         shell: bash
         run: |
-          shards install || true
-          mkdir -p lib && touch lib/.gdignore
-          mkdir -p bin && touch bin/.gdignore
           GAME_NAME="${{ needs.init-release.outputs.game_name }}"
-          if [ -z "$GAME_NAME" ]; then GAME_NAME="soulantern"; fi
+          if [ -z "$GAME_NAME" ]; then GAME_NAME="game"; fi
           echo "Building and packaging standalone playable game $GAME_NAME for macOS with embedded PCK..."
           lapis package game -p . -n "$GAME_NAME" -r --embed-pck -f
           rm -f bin/lapis bin/lapis.exe bin/lapis.zip || true
@@ -366,6 +553,7 @@ jobs:
         with:
           crystal: 1.21.0
       - name: Setup Godot Engine
+        continue-on-error: true
         uses: appsinacup/action_setup_godot@main
         with:
           repo: godotengine/godot-builds
@@ -374,7 +562,8 @@ jobs:
       - name: Configure Godot Executable (Windows)
         shell: pwsh
         run: |
-          # 1. Search for actual Godot GUI executable (>10MB, excluding console wrapper)
+          $godotVer = "${{ needs.init-release.outputs.godot_version }}"
+          if (-not $godotVer) { $godotVer = "4.8-beta2" }
           $godotCandidate = Get-ChildItem -Path . -Recurse -Filter "*.exe" -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -like "*godot*" -and $_.Name -notlike "*_console*" -and $_.Name -notlike "*.console*" -and $_.Length -gt 10MB } |
             Select-Object -First 1
@@ -390,6 +579,15 @@ jobs:
             $mainCand2 = $cand2 -replace '(_console|\.console)\.exe$', '.exe'
             if (Test-Path $mainCand2) { $godotCandidate = Get-Item $mainCand2 }
             elseif (Test-Path $cand2) { $godotCandidate = Get-Item $cand2 }
+          }
+
+          if (-not $godotCandidate) {
+            Write-Host "Fallback: Downloading Godot $godotVer win64..."
+            $zipUrl = "https://github.com/godotengine/godot-builds/releases/download/$godotVer/Godot_v${godotVer}_win64.exe.zip"
+            Invoke-WebRequest -Uri $zipUrl -OutFile "godot.zip"
+            Expand-Archive -Path "godot.zip" -DestinationPath "." -Force
+            $godotCandidate = Get-ChildItem -Path "." -Filter "Godot_v*_win64.exe" | Where-Object { $_.Name -notmatch "console" } | Select-Object -First 1
+            Remove-Item "godot.zip" -Force -ErrorAction SilentlyContinue
           }
 
           if ($godotCandidate) {
@@ -408,10 +606,28 @@ jobs:
           $currPath = (Get-Location).Path
           $currPath | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
+      - name: Stage Lapis Engine (Windows)
+        shell: bash
+        run: |
+          GODOT_VER="${{ needs.init-release.outputs.godot_version }}"
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
+          if [ ! -f "lib/lapis/src/lapis.cr" ] && [ -f "shard.yml" ] && grep -q "path:[[:space:]]*lib/lapis" shard.yml; then
+            printf "dependencies:\n  lapis:\n    github: sol-vin/lapis\n    branch: %s\n" "$GODOT_VER" > shard.override.yml
+            rm -f shard.lock
+          fi
+          shards install --skip-postinstall || shards install || true
+          if [ ! -f "lib/lapis/src/lapis.cr" ]; then
+            rm -rf lib/lapis && mkdir -p lib
+            git clone --depth 1 --branch "$GODOT_VER" https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 --branch 4.8-beta2 https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 https://github.com/sol-vin/lapis.git lib/lapis
+            (cd lib/lapis && (shards install --skip-postinstall || shards install || true))
+            [ -d "lib/lapis/lib" ] && (cp -rn lib/lapis/lib/* lib/ 2>/dev/null || cp -r lib/lapis/lib/* lib/ 2>/dev/null || true)
+          fi
+
       - name: Ensure Lapis CLI & Bridge
         shell: pwsh
         run: |
-          shards install
           if (-not (Test-Path "tools_bin")) { New-Item -ItemType Directory -Path "tools_bin" -Force }
           if (-not (Test-Path "tools_bin/lapis.exe")) {
             Write-Host "Fetching standalone Lapis CLI for Windows..."
@@ -437,15 +653,24 @@ jobs:
       - name: Build Game Binary (Release)
         shell: pwsh
         run: |
-          shards install
-          if (-not (Test-Path "lib")) { New-Item -ItemType Directory -Path "lib" -Force }
-          Set-Content -Path "lib/.gdignore" -Value "" -Force
-          if (-not (Test-Path "bin")) { New-Item -ItemType Directory -Path "bin" -Force }
-          Set-Content -Path "bin/.gdignore" -Value "" -Force
+          $needsVlc = (Test-Path "ext/libvlc") -or ((Test-Path "shard.yml") -and ((Get-Content "shard.yml" -Raw) -match "(?i)(emerald|libvlc)"))
+          if ($needsVlc) {
+            if (-not (Test-Path "C:\Program Files\VideoLAN\VLC\libvlc.dll")) {
+              choco install vlc -y --no-progress
+            }
+            if (Test-Path "C:\Program Files\VideoLAN\VLC") {
+              $env:PATH = "C:\Program Files\VideoLAN\VLC;$env:PATH"
+              "C:\Program Files\VideoLAN\VLC" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+            }
+          }
           $gameName = "${{ needs.init-release.outputs.game_name }}"
-          if (-not $gameName) { $gameName = "soulantern" }
+          if (-not $gameName) { $gameName = "game" }
           Write-Host "Building and packaging standalone playable game $gameName for Windows with embedded PCK..."
           lapis package game -p . -n $gameName -r --embed-pck -f
+          if ($needsVlc -and (Test-Path "C:\Program Files\VideoLAN\VLC")) {
+            Copy-Item "C:\Program Files\VideoLAN\VLC\libvlc.dll" "bin\" -Force -ErrorAction SilentlyContinue
+            Copy-Item "C:\Program Files\VideoLAN\VLC\libvlccore.dll" "bin\" -Force -ErrorAction SilentlyContinue
+          }
           if (Test-Path "bin/lapis.exe") { Remove-Item "bin/lapis.exe" -Force }
           if (Test-Path "bin/lapis.zip") { Remove-Item "bin/lapis.zip" -Force }
 
@@ -478,8 +703,28 @@ jobs:
         with:
           crystal: 1.21.0
       - name: Run Test Suites
+        shell: bash
         run: |
-          shards install || true
+          if [ -d "ext/libvlc" ] || grep -qiE "emerald|libvlc" shard.yml 2>/dev/null; then
+            sudo apt-get update && sudo apt-get install -y libgc-dev libxml2-dev libvlc-dev vlc-plugin-base
+          else
+            sudo apt-get update && sudo apt-get install -y libgc-dev libxml2-dev
+          fi
+          GODOT_VER=$(sed -n 's/.*version:[[:space:]]*["'"'"']\?\([^"'"'"']\+\)["'"'"']\?.*/\1/p' godot-version.yml 2>/dev/null | tr -d '\r\n[:space:]')
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
+          if [ ! -f "lib/lapis/src/lapis.cr" ] && [ -f "shard.yml" ] && grep -q "path:[[:space:]]*lib/lapis" shard.yml; then
+            printf "dependencies:\n  lapis:\n    github: sol-vin/lapis\n    branch: %s\n" "$GODOT_VER" > shard.override.yml
+            rm -f shard.lock
+          fi
+          shards install --skip-postinstall || shards install || true
+          if [ ! -f "lib/lapis/src/lapis.cr" ]; then
+            rm -rf lib/lapis && mkdir -p lib
+            git clone --depth 1 --branch "$GODOT_VER" https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 --branch 4.8-beta2 https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 https://github.com/sol-vin/lapis.git lib/lapis
+            (cd lib/lapis && (shards install --skip-postinstall || shards install || true))
+            [ -d "lib/lapis/lib" ] && (cp -rn lib/lapis/lib/* lib/ 2>/dev/null || cp -r lib/lapis/lib/* lib/ 2>/dev/null || true)
+          fi
           crystal spec
 
   test-engine-macos:
@@ -500,8 +745,33 @@ jobs:
         with:
           crystal: 1.21.0
       - name: Run Test Suites
+        shell: bash
         run: |
-          shards install || true
+          if [ -d "ext/libvlc" ] || grep -qiE "emerald|libvlc" shard.yml 2>/dev/null; then
+            brew install --cask vlc 2>/dev/null || true
+            if [ -d "/Applications/VLC.app/Contents/MacOS/lib" ]; then
+              sudo mkdir -p /usr/local/lib
+              sudo ln -sf /Applications/VLC.app/Contents/MacOS/lib/libvlc*.dylib /usr/local/lib/ 2>/dev/null || true
+              ln -sf /Applications/VLC.app/Contents/MacOS/lib/libvlc*.dylib /opt/homebrew/lib/ 2>/dev/null || true
+              export LIBRARY_PATH="/Applications/VLC.app/Contents/MacOS/lib:/opt/homebrew/lib:/usr/local/lib"
+              export DYLD_LIBRARY_PATH="/Applications/VLC.app/Contents/MacOS/lib:/opt/homebrew/lib:/usr/local/lib"
+            fi
+          fi
+          GODOT_VER=$(sed -n 's/.*version:[[:space:]]*["'"'"']\?\([^"'"'"']\+\)["'"'"']\?.*/\1/p' godot-version.yml 2>/dev/null | tr -d '\r\n[:space:]')
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
+          if [ ! -f "lib/lapis/src/lapis.cr" ] && [ -f "shard.yml" ] && grep -q "path:[[:space:]]*lib/lapis" shard.yml; then
+            printf "dependencies:\n  lapis:\n    github: sol-vin/lapis\n    branch: %s\n" "$GODOT_VER" > shard.override.yml
+            rm -f shard.lock
+          fi
+          shards install --skip-postinstall || shards install || true
+          if [ ! -f "lib/lapis/src/lapis.cr" ]; then
+            rm -rf lib/lapis && mkdir -p lib
+            git clone --depth 1 --branch "$GODOT_VER" https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 --branch 4.8-beta2 https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 https://github.com/sol-vin/lapis.git lib/lapis
+            (cd lib/lapis && (shards install --skip-postinstall || shards install || true))
+            [ -d "lib/lapis/lib" ] && (cp -rn lib/lapis/lib/* lib/ 2>/dev/null || cp -r lib/lapis/lib/* lib/ 2>/dev/null || true)
+          fi
           crystal spec
 
   test-engine-windows:
@@ -521,12 +791,40 @@ jobs:
         uses: crystal-lang/install-crystal@v1
         with:
           crystal: 1.21.0
+      - name: Stage Lapis Engine (Windows)
+        shell: bash
+        run: |
+          GODOT_VER=$(sed -n 's/.*version:[[:space:]]*["'"'"']\?\([^"'"'"']\+\)["'"'"']\?.*/\1/p' godot-version.yml 2>/dev/null | tr -d '\r\n[:space:]')
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
+          if [ ! -f "lib/lapis/src/lapis.cr" ] && [ -f "shard.yml" ] && grep -q "path:[[:space:]]*lib/lapis" shard.yml; then
+            printf "dependencies:\n  lapis:\n    github: sol-vin/lapis\n    branch: %s\n" "$GODOT_VER" > shard.override.yml
+            rm -f shard.lock
+          fi
+          shards install --skip-postinstall || shards install || true
+          if [ ! -f "lib/lapis/src/lapis.cr" ]; then
+            rm -rf lib/lapis && mkdir -p lib
+            git clone --depth 1 --branch "$GODOT_VER" https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 --branch 4.8-beta2 https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 https://github.com/sol-vin/lapis.git lib/lapis
+            (cd lib/lapis && (shards install --skip-postinstall || shards install || true))
+            [ -d "lib/lapis/lib" ] && (cp -rn lib/lapis/lib/* lib/ 2>/dev/null || cp -r lib/lapis/lib/* lib/ 2>/dev/null || true)
+          fi
       - name: Run Test Suites
         shell: pwsh
         run: |
-          shards install
+          if (Test-Path "bin") {
+            $env:PATH = "$((Resolve-Path 'bin').Path);$env:PATH"
+          }
+          $needsVlc = (Test-Path "ext/libvlc") -or ((Test-Path "shard.yml") -and ((Get-Content "shard.yml" -Raw) -match "(?i)(emerald|libvlc)"))
+          if ($needsVlc) {
+            if (-not (Test-Path "C:\Program Files\VideoLAN\VLC\libvlc.dll")) {
+              choco install vlc -y --no-progress
+            }
+            if (Test-Path "C:\Program Files\VideoLAN\VLC") {
+              $env:PATH = "C:\Program Files\VideoLAN\VLC;$env:PATH"
+            }
+          }
           crystal spec
-
 
   build-consumers-linux:
     name: Build Consumers & Templates (Linux)
@@ -543,11 +841,17 @@ jobs:
           path: bin/
       - name: Stage Distribution Deliverables
         run: |
+          if [ -d "ext/libvlc" ] || grep -qiE "emerald|libvlc" shard.yml 2>/dev/null; then
+            sudo apt-get update && sudo apt-get install -y libgc-dev libxml2-dev libvlc-dev vlc-plugin-base
+          else
+            sudo apt-get update && sudo apt-get install -y libgc-dev libxml2-dev
+          fi
           mkdir -p dist
           GAME_NAME="${{ needs.init-release.outputs.game_name }}"
           if [ -z "$GAME_NAME" ]; then
             GAME_NAME=$(awk '/^name:/ {print $2}' shard.yml 2>/dev/null | tr -d ' "\r\n')
           fi
+          if [ -z "$GAME_NAME" ]; then GAME_NAME="game"; fi
           # Ensure lapis CLI and auxiliary build tools are purged from game deliverables
           rm -f bin/lapis bin/lapis.exe bin/lapis.tar.gz bin/lapis.zip bin/carbon bin/*.console.pck || true
 
@@ -565,6 +869,7 @@ jobs:
 
           if [ -f "dist/${GAME_NAME}-linux-x86_64" ]; then
             echo "Running smoke test on dist/${GAME_NAME}-linux-x86_64..."
+            export LD_LIBRARY_PATH="$(pwd)/bin:${LD_LIBRARY_PATH}"
             ./dist/${GAME_NAME}-linux-x86_64 --headless --quit-after 50
             if [ $? -ne 0 ]; then
               echo "CRITICAL: dist/${GAME_NAME}-linux-x86_64 failed headless boot smoke test!"
@@ -604,7 +909,7 @@ jobs:
           if [ -z "$GAME_NAME" ]; then
             GAME_NAME=$(awk '/^name:/ {print $2}' shard.yml 2>/dev/null | tr -d ' "\r\n')
           fi
-          if [ -z "$GAME_NAME" ]; then GAME_NAME="soulantern"; fi
+          if [ -z "$GAME_NAME" ]; then GAME_NAME="game"; fi
           rm -f bin/lapis bin/lapis.exe bin/lapis.zip || true
 
           if [ -d "bin" ]; then
@@ -636,7 +941,7 @@ jobs:
           if (-not (Test-Path "dist")) { New-Item -ItemType Directory -Path "dist" -Force }
           $gameName = "${{ needs.init-release.outputs.game_name }}"
           if (-not $gameName) {
-            $gameName = "soulantern"
+            $gameName = "game"
             if (Test-Path "shard.yml") {
               $content = Get-Content "shard.yml" -Raw
               if ($content -match 'name:\s*[''"]?([^''"\r\n]+)[''"]?') {
@@ -650,109 +955,42 @@ jobs:
           if (Test-Path "bin/carbon.exe") { Remove-Item "bin/carbon.exe" -Force }
           Get-ChildItem -Path "bin" -Filter "*.console.pck" -Recurse | Remove-Item -Force
 
-          # 1. Compile standalone C launcher
-          $launcherExe = "tools/launcher/launcher.exe"
-          $gccExe = (Get-Command gcc -ErrorAction SilentlyContinue)?.Source
-          if (-not $gccExe -and (Test-Path "C:\Strawberry\c\bin\gcc.exe")) {
-            $gccExe = "C:\Strawberry\c\bin\gcc.exe"
-          }
-          if (-not $gccExe -and (Test-Path "C:\ProgramData\Chocolatey\bin\gcc.exe")) {
-            $gccExe = "C:\ProgramData\Chocolatey\bin\gcc.exe"
-          }
-          if ($gccExe -and (Test-Path "tools/launcher/standalone_launcher.c")) {
-            Write-Host "Compiling standalone launcher using $gccExe..."
-            & $gccExe -O2 -mwindows -municode -o $launcherExe "tools/launcher/standalone_launcher.c"
-          }
-
-          # 2. Stage embedded payload for standalone single-file executable
-          $payloadDir = "staging_payload"
-          if (Test-Path $payloadDir) { Remove-Item $payloadDir -Recurse -Force }
-          New-Item -ItemType Directory -Path $payloadDir -Force
-
-          $portableExes = Get-ChildItem -Path "bin" -Filter "*_portable.exe" -Recurse
-          if ($portableExes.Count -gt 0) {
-            Copy-Item $portableExes[0].FullName "$payloadDir/soulantern_runner.exe" -Force
-            # Also ensure bin/$gameName.exe exists for the zip distribution
-            Copy-Item $portableExes[0].FullName "bin/$gameName.exe" -Force
-            # Remove all *_portable.exe files from bin/ so they are NOT bundled into the zip distribution
-            $portableExes | Remove-Item -Force
+          # 1. Package the whole game up as an exe (with embedded PCK) and stage directly in dist/
+          # When lapis package game runs with --embed-pck, it generates ${gameName}_portable.exe
+          if (Test-Path "bin/${gameName}_portable.exe") {
+            Copy-Item "bin/${gameName}_portable.exe" "dist/$gameName.exe" -Force
+            # Remove portable executable from bin/ so it is NOT bundled into the zip distribution
+            Remove-Item "bin/${gameName}_portable.exe" -Force
+            Write-Host "Staged standalone game executable with embedded PCK: dist/$gameName.exe"
           } elseif (Test-Path "bin/$gameName.exe") {
-            Copy-Item "bin/$gameName.exe" "$payloadDir/soulantern_runner.exe" -Force
+            Copy-Item "bin/$gameName.exe" "dist/$gameName.exe" -Force
+            Write-Host "Staged standalone game executable: dist/$gameName.exe"
           }
-
-          # Copy companion libraries and assets to payload
-          Copy-Item "bin/*.pck" "$payloadDir/" -Force -ErrorAction SilentlyContinue
-          if (Test-Path "bin/$gameName.pck") {
-            Copy-Item "bin/$gameName.pck" "$payloadDir/soulantern_runner.pck" -Force -ErrorAction SilentlyContinue
-          }
-          Copy-Item "bin/crystal_bridge.dll" "$payloadDir/" -Force -ErrorAction SilentlyContinue
-          Copy-Item "bin/game.dll" "$payloadDir/" -Force -ErrorAction SilentlyContinue
-          Copy-Item "bin/gc.dll" "$payloadDir/" -Force -ErrorAction SilentlyContinue
-          Copy-Item "bin/iconv-2.dll" "$payloadDir/" -Force -ErrorAction SilentlyContinue
-          Copy-Item "bin/pcre2-8.dll" "$payloadDir/" -Force -ErrorAction SilentlyContinue
-          Copy-Item "bin/yaml.dll" "$payloadDir/" -Force -ErrorAction SilentlyContinue
-          Copy-Item "bin/zlib1.dll" "$payloadDir/" -Force -ErrorAction SilentlyContinue
-          Copy-Item "bin/libcrypto-3-x64.dll" "$payloadDir/" -Force -ErrorAction SilentlyContinue
-          Copy-Item "bin/libssl-3-x64.dll" "$payloadDir/" -Force -ErrorAction SilentlyContinue
-          if (Test-Path "bin/addons") { Copy-Item "bin/addons" "$payloadDir/addons" -Recurse -Force }
-          if (Test-Path "bin/.godot") { Copy-Item "bin/.godot" "$payloadDir/.godot" -Recurse -Force }
-
-          # Compress payload into payload.zip using fast tar.exe
-          $payloadZip = "staging_payload.zip"
-          if (Test-Path $payloadZip) { Remove-Item $payloadZip -Force }
-          Push-Location $payloadDir
-          tar.exe -a -cf "..\$payloadZip" *
-          Pop-Location
-
-          # Combine launcher + payload.zip into dist/$gameName.exe
-          if (Test-Path $launcherExe) {
-            $launcherBytes = [System.IO.File]::ReadAllBytes((Resolve-Path $launcherExe).Path)
-            $payloadBytes = [System.IO.File]::ReadAllBytes((Resolve-Path $payloadZip).Path)
-            $payloadSize = [BitConverter]::GetBytes([uint64]$payloadBytes.Length)
-            $magic = [BitConverter]::GetBytes([uint32]0x5A50414C) # LAPZ
-
-            $outExe = "dist/$gameName.exe"
-            $fs = [System.IO.File]::Create($outExe)
-            $fs.Write($launcherBytes, 0, $launcherBytes.Length)
-            $fs.Write($payloadBytes, 0, $payloadBytes.Length)
-            $fs.Write($payloadSize, 0, 8)
-            $fs.Write($magic, 0, 4)
-            $fs.Close()
-            Write-Host "Staged self-contained standalone game executable: dist/$gameName.exe ($([math]::Round((Get-Item $outExe).Length / 1MB, 2)) MB)"
-          } else {
-            # Fallback if launcher compilation unavailable
-            if (Test-Path "$payloadDir/soulantern_runner.exe") {
-              Copy-Item "$payloadDir/soulantern_runner.exe" "dist/$gameName.exe" -Force
-            }
-          }
-
-          Remove-Item $payloadDir -Recurse -Force -ErrorAction SilentlyContinue
-          Remove-Item $payloadZip -Force -ErrorAction SilentlyContinue
 
           if (Test-Path "dist/$gameName.exe") {
+            if (Test-Path "bin") {
+              $env:PATH = "$((Resolve-Path 'bin').Path);$env:PATH"
+            }
+            $needsVlc = (Test-Path "ext/libvlc") -or ((Test-Path "shard.yml") -and ((Get-Content "shard.yml" -Raw) -match "(?i)(emerald|libvlc)"))
+            if ($needsVlc -and -not (Test-Path "C:\Program Files\VideoLAN\VLC\libvlc.dll")) {
+              choco install vlc -y --no-progress
+            }
+            if (Test-Path "C:\Program Files\VideoLAN\VLC") {
+              $env:PATH = "C:\Program Files\VideoLAN\VLC;$env:PATH"
+            }
             # Smoke test verification: execute headlessly to verify boot capability
             Write-Host "Running smoke test on dist/$gameName.exe..."
             $proc = Start-Process -FilePath "dist/$gameName.exe" -ArgumentList @("--headless", "--quit-after", "50") -Wait -NoNewWindow -PassThru
             if ($proc.ExitCode -ne 0) {
               Write-Error "CRITICAL: dist/$gameName.exe failed headless boot smoke test (exit code: $($proc.ExitCode))!"
               exit 1
-            }
+            fi
             Write-Host "dist/$gameName.exe passed headless boot smoke test!"
           }
 
-          # 3. Clean development artifacts from bin/ so zip distribution has ONLY ONE executable
-          Get-ChildItem -Path "bin" -Filter "*.pdb" -Recurse | Remove-Item -Force -ErrorAction SilentlyContinue
-          Get-ChildItem -Path "bin" -Filter "*.exp" -Recurse | Remove-Item -Force -ErrorAction SilentlyContinue
-          Get-ChildItem -Path "bin" -Filter "*.lib" -Recurse | Remove-Item -Force -ErrorAction SilentlyContinue
-          Get-ChildItem -Path "bin" -Filter "*_portable.exe" -Recurse | Remove-Item -Force -ErrorAction SilentlyContinue
-          Get-ChildItem -Path "bin" -Filter "*_runner.exe" -Recurse | Remove-Item -Force -ErrorAction SilentlyContinue
-          Get-ChildItem -Path "bin" -Filter "*.exe" | Where-Object { $_.Name -ne "$gameName.exe" } | Remove-Item -Force -ErrorAction SilentlyContinue
-
-          # Package complete zip distribution containing single executable + companion libraries
+          # 2. Package complete zip distribution containing executable + companion libraries
           if (Test-Path "bin") {
-            Push-Location "bin"
-            tar.exe -a -cf "..\dist\$gameName-windows.zip" *
-            Pop-Location
+            Compress-Archive -Path "bin/*" -DestinationPath "dist/$gameName-windows.zip" -Force
             Write-Host "Staged game zip archive: dist/$gameName-windows.zip"
           }
       - name: Upload Consumer Packages Artifact (Windows)
@@ -1060,7 +1298,7 @@ jobs:
         uses: appsinacup/action_setup_godot@main
         with:
           repo: godotengine/godot-builds
-          version: ${{ needs.init-release.outputs.godot_version }}
+          version: 4.8-beta2
           enable_cache: false
 
       - name: Configure Godot Executable
@@ -1097,7 +1335,21 @@ jobs:
         shell: bash
         run: |
           mkdir -p bin
-          shards update lapis || shards install || true
+          GODOT_VER="${{ needs.init-release.outputs.godot_version }}"
+          if [ -z "$GODOT_VER" ]; then GODOT_VER="4.8-beta2"; fi
+          if [ ! -f "lib/lapis/src/lapis.cr" ] && [ -f "shard.yml" ] && grep -q "path:[[:space:]]*lib/lapis" shard.yml; then
+            printf "dependencies:\n  lapis:\n    github: sol-vin/lapis\n    branch: %s\n" "$GODOT_VER" > shard.override.yml
+            rm -f shard.lock
+          fi
+          shards install --skip-postinstall || shards install || true
+          if [ ! -f "lib/lapis/src/lapis.cr" ]; then
+            rm -rf lib/lapis && mkdir -p lib
+            git clone --depth 1 --branch "$GODOT_VER" https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 --branch 4.8-beta2 https://github.com/sol-vin/lapis.git lib/lapis 2>/dev/null || \
+            git clone --depth 1 https://github.com/sol-vin/lapis.git lib/lapis
+            (cd lib/lapis && (shards install --skip-postinstall || shards install || true))
+            [ -d "lib/lapis/lib" ] && (cp -rn lib/lapis/lib/* lib/ 2>/dev/null || cp -r lib/lapis/lib/* lib/ 2>/dev/null || true)
+          fi
           if [ -d "lib/lapis/tools/lapis/src" ]; then
             echo "Building Lapis CLI from shard..."
             crystal build lib/lapis/tools/lapis/src/lapis.cr -o bin/lapis --release -O3 --no-debug || \
@@ -1105,8 +1357,8 @@ jobs:
           fi
           if [ ! -f "bin/lapis" ]; then
             echo "Downloading Lapis CLI release binary..."
-            curl -sSL "https://github.com/sol-vin/lapis/releases/download/4.8-beta2/lapis-linux-x86_64.tar.gz" -o lapis.tar.gz 2>/dev/null || \
-            curl -sSL "https://github.com/sol-vin/lapis/releases/latest/download/lapis-linux-x86_64.tar.gz" -o lapis.tar.gz 2>/dev/null || true
+            curl -fsSL "https://github.com/sol-vin/lapis/releases/download/${GODOT_VER}/lapis-linux-x86_64.tar.gz" -o lapis.tar.gz 2>/dev/null || \
+            curl -fsSL "https://github.com/sol-vin/lapis/releases/latest/download/lapis-linux-x86_64.tar.gz" -o lapis.tar.gz 2>/dev/null || true
             if [ -f "lapis.tar.gz" ] && [ -s "lapis.tar.gz" ]; then
               tar -xzf lapis.tar.gz -C bin/ 2>/dev/null || true
               rm -f lapis.tar.gz
