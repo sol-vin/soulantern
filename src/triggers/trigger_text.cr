@@ -15,9 +15,9 @@ module Soulantern
 
     def _func_godot_apply_properties(props : Dictionary) : Void
       if props.has_key?("text")
-        @text = props["text"].as_string
+        @text = props["text"].as_s
       elsif props.has_key?("message")
-        @text = props["message"].as_string
+        @text = props["message"].as_s
       end
       if props.has_key?("once")
         @once = props["once"].as_bool

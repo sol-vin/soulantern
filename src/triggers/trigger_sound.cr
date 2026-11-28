@@ -14,7 +14,7 @@ module Soulantern
 
     def _func_godot_apply_properties(props : Dictionary) : Void
       if props.has_key?("sound_name")
-        @sound_name = props["sound_name"].as_string
+        @sound_name = props["sound_name"].as_s
       end
       if props.has_key?("once")
         @once = props["once"].as_bool

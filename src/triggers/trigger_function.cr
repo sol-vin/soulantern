@@ -16,12 +16,12 @@ module Soulantern
 
     def _func_godot_apply_properties(props : Dictionary) : Void
       if props.has_key?("function")
-        @function = props["function"].as_string
+        @function = props["function"].as_s
         @target_function = @function
       elsif props.has_key?("target_function")
-        @target_function = props["target_function"].as_string
+        @target_function = props["target_function"].as_s
       elsif props.has_key?("function_name")
-        @target_function = props["function_name"].as_string
+        @target_function = props["function_name"].as_s
       end
 
       if props.has_key?("once")

@@ -1,4 +1,9 @@
 # CARBON CHANGELOG
+## [0.1.18] - 2026-11-27
+### 🛠️ Chores & Tooling
+- • **[DEPS]** upgrade Lapis to v0.6.0 on Godot 4.8-rc1
+
+---
 ## [0.1.17] - 2026-11-04
 ### 🐛 Bug Fixes
 - ✓ resolve fireball projectile firing, 360-degree dash aiming, standalone PCK bundling, and fullscreen mode ([`7d1fa9e`](https://github.com/sol-vin/soulantern/commit/7d1fa9e))

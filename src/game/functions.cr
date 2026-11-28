@@ -331,7 +331,8 @@ module Soulantern
         restart_level
       else
         if has_method(fn)
-          res = call(fn)
+          call(fn)
+          res = Variant.new
           emit(function_executed, fn, res)
           return res
         else

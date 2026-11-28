@@ -12,16 +12,16 @@ module Soulantern
 
     def _func_godot_apply_properties(props : Dictionary) : Void
       if props.has_key?("key")
-        @key = props["key"].as_string
+        @key = props["key"].as_s
       end
       if props.has_key?("value")
-        @value = props["value"].as_string
+        @value = props["value"].as_s
       end
       if props.has_key?("targetname")
-        @targetname = props["targetname"].as_string
+        @targetname = props["targetname"].as_s
       end
-      if props.has_key?("name") && !props["name"].as_string.strip.empty?
-        self.name = props["name"].as_string.strip
+      if props.has_key?("name") && !props["name"].as_s.strip.empty?
+        self.name = props["name"].as_s.strip
       end
     end
   end
