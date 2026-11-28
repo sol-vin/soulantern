@@ -984,7 +984,7 @@ jobs:
             if ($proc.ExitCode -ne 0) {
               Write-Error "CRITICAL: dist/$gameName.exe failed headless boot smoke test (exit code: $($proc.ExitCode))!"
               exit 1
-            fi
+            }
             Write-Host "dist/$gameName.exe passed headless boot smoke test!"
           }
 

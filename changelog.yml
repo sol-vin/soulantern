@@ -23,9 +23,18 @@ settings:
       title: "\U0001F6E0️ Chores & Tooling"
       bullet: •
 releases:
-- version: 0.1.18
+- version: 0.1.19
   date: "2026-11-27"
   status: active
+  entries:
+  - type: fix
+    description: fix PowerShell syntax in Windows release deliverable staging step
+    bullet: ✓
+    badge: '[CI]'
+    author: Ian Rash
+- version: 0.1.18
+  date: "2026-11-27"
+  status: released
   entries:
   - type: chore
     description: upgrade Lapis to v0.6.0 on Godot 4.8-rc1

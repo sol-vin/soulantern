@@ -1,4 +1,9 @@
 # CARBON CHANGELOG
+## [0.1.19] - 2026-11-27
+### 🐛 Bug Fixes
+- ✓ **[CI]** fix PowerShell syntax in Windows release deliverable staging step
+
+---
 ## [0.1.18] - 2026-11-27
 ### 🛠️ Chores & Tooling
 - • **[DEPS]** upgrade Lapis to v0.6.0 on Godot 4.8-rc1
