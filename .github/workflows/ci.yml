@@ -29,7 +29,7 @@ jobs:
       - name: Install Crystal
         uses: crystal-lang/install-crystal@v1
         with:
-          crystal: 1.21.0
+          crystal: 1.22.3
 
       - name: Cache Crystal Build Cache
         uses: actions/cache@v4
@@ -299,12 +299,23 @@ jobs:
         shell: bash
         run: |
           make all RELEASE=1
+          if [ -f "lib/lapis/src/bridge/crystal_bridge.cpp" ]; then
+            SO_EXT="${{ runner.os == 'macOS' && 'dylib' || 'so' }}"
+            LFLAG="${{ runner.os == 'macOS' && '-dynamiclib' || '-shared' }}"
+            CXX_CMD="${{ runner.os == 'macOS' && 'clang++' || 'g++' }}"
+            $CXX_CMD -std=c++17 -O2 -fPIC $LFLAG -I lib/lapis/rsrc -I lib/lapis/src/bridge lib/lapis/src/bridge/crystal_bridge.cpp -o "bin/crystal_bridge.${SO_EXT}" -ldl -lpthread
+            [ -d "addons/crystal_integration/bin" ] && cp -f "bin/crystal_bridge.${SO_EXT}" "addons/crystal_integration/bin/crystal_bridge.${SO_EXT}" || true
+          fi
 
       - name: Build Game Project (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           make all
+          if ((Test-Path "lib/lapis/src/bridge/crystal_bridge.cpp") -and (Get-Command g++ -ErrorAction SilentlyContinue)) {
+            g++ -shared -std=c++17 -O2 -I lib/lapis/rsrc -I lib/lapis/src/bridge -static -static-libgcc -static-libstdc++ lib/lapis/src/bridge/crystal_bridge.cpp -o bin/crystal_bridge.dll
+            if (Test-Path "addons/crystal_integration/bin") { Copy-Item bin/crystal_bridge.dll addons/crystal_integration/bin/crystal_bridge.dll -Force }
+          }
 
       - name: Run Godot Headless Smoke Test (Linux & macOS)
         if: runner.os == 'Linux' || runner.os == 'macOS'

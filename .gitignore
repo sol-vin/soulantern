@@ -28,3 +28,8 @@ benchmarks/bin/
 benchmarks/reports/
 benchmarks/results/
 test_report.*
+
+# Addon compiled binaries
+addons/*/bin/*
+!addons/*/bin/.gitkeep
+!addons/*/bin/.gdignore
