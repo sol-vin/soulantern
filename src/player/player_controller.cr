@@ -63,8 +63,7 @@ module Soulantern
 
     # Horizontal look direction (XZ-plane) computed directly from player camera
     def look_direction : Vector3
-      cam = camera
-      if cam && !cam.pointer.null?
+      if (cam = camera) && cam.alive?
         f = -cam.global_transform.basis.z
         h = Vector3.new(f.x, 0.0_f32, f.z)
         if h.length_squared > 0.0001_f32
@@ -76,8 +75,7 @@ module Soulantern
 
     # Full 3D aiming vector incorporating player pitch and yaw
     def aim_direction : Vector3
-      cam = camera
-      if cam && !cam.pointer.null?
+      if (cam = camera) && cam.alive?
         return -cam.global_transform.basis.z.normalized
       end
       Vector3.new(0, 0, -1).rotated(Vector3::RIGHT, @pitch_angle).rotated(Vector3::UP, @yaw_angle).normalized
@@ -410,10 +408,10 @@ module Soulantern
     end
 
     def equip_weapon(weapon_node : Godot::Node) : Void
-      return if weapon_node.pointer.null?
+      return unless weapon_node.alive?
       @current_weapon = weapon_node
       target_parent : Godot::Node = camera
-      return if target_parent.pointer.null?
+      return unless target_parent.alive?
 
       if weapon_node.get_parent? != target_parent
         if old_p = weapon_node.get_parent?

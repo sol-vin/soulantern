@@ -147,16 +147,7 @@ module Soulantern
 
     def spawn_explosion_effect(hit_point : Vector3, hit_normal : Vector3) : Void
       scene = ResourceLoader.load("res://scenes/weapon/fire_trail.tscn").as?(PackedScene)
-      node = scene.try(&.instantiate)
-      trail = if node && !node.pointer.null?
-                if inst = Bridge.find_alive_instance(node.pointer)
-                  inst.as?(FireTrail) || FireTrail.new(node.pointer)
-                else
-                  FireTrail.new(node.pointer)
-                end
-              else
-                FireTrail.create
-              end
+      trail = scene.try(&.instantiate.godot_as?(FireTrail)) || FireTrail.create
 
       trail.burn_duration = 1.2_f32
       trail.fade_duration = 0.4_f32

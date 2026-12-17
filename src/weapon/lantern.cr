@@ -206,16 +206,7 @@ module Soulantern
       spawn_pos = from_pos + forward_dir * 0.6_f32
 
       scene = @projectile_scene ||= ResourceLoader.load("res://scenes/weapon/lantern_projectile.tscn").as?(PackedScene)
-      node = scene.try(&.instantiate)
-      proj = if node && !node.pointer.null?
-               if inst = Bridge.find_alive_instance(node.pointer)
-                 inst.as?(LanternProjectile) || LanternProjectile.new(node.pointer)
-               else
-                 LanternProjectile.new(node.pointer)
-               end
-             else
-               LanternProjectile.create
-             end
+      proj = scene.try(&.instantiate.godot_as?(LanternProjectile)) || LanternProjectile.create
 
       if tree = Godot.get_tree?
         target_parent = tree.current_scene || tree.get_root?
@@ -328,16 +319,7 @@ module Soulantern
       return if dist < @dash_trail_spacing
 
       scene = @fire_trail_scene ||= ResourceLoader.load("res://scenes/weapon/fire_trail.tscn").as?(PackedScene)
-      node = scene.try(&.instantiate)
-      trail = if node && !node.pointer.null?
-                if inst = Bridge.find_alive_instance(node.pointer)
-                  inst.as?(FireTrail) || FireTrail.new(node.pointer)
-                else
-                  FireTrail.new(node.pointer)
-                end
-              else
-                FireTrail.create
-              end
+      trail = scene.try(&.instantiate.godot_as?(FireTrail)) || FireTrail.create
 
       trail.fire_color = FireTrail::FireColor::BLUE
       trail.burn_duration = 1.8_f32

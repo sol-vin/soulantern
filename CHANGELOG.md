@@ -1,4 +1,12 @@
 # CARBON CHANGELOG
+## [0.1.20] - 2026-12-17
+### 🐛 Bug Fixes
+- ✓ **[CI]** fix PowerShell block closing brace in Windows release staging ([`20e7e93`](https://github.com/sol-vin/soulantern/commit/20e7e93))
+
+### 🛠️ Chores & Tooling
+- • **[DEPS]** upgrade lapis to v0.6.0 on 4.8-rc1 ([`df318e3`](https://github.com/sol-vin/soulantern/commit/df318e3))
+
+---
 ## [0.1.19] - 2026-11-27
 ### 🐛 Bug Fixes
 - ✓ **[CI]** fix PowerShell syntax in Windows release deliverable staging step

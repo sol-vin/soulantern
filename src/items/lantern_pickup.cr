@@ -51,19 +51,9 @@ module Soulantern
       @collected = true
 
       scene = @lantern_scene ||= ResourceLoader.load("res://scenes/weapon/lantern.tscn").as?(PackedScene)
-      node = scene.try(&.instantiate)
-      lantern_inst = if node && !node.pointer.null?
-                       if inst = Bridge.find_alive_instance(node.pointer)
-                         inst.as?(Lantern) || Lantern.new(node.pointer)
-                       else
-                         Lantern.new(node.pointer)
-                       end
-                     else
-                       Lantern.create
-                     end
+      lantern_inst = scene.try(&.instantiate.godot_as?(Lantern)) || Lantern.create
 
-
-      if lantern_inst && !lantern_inst.pointer.null?
+      if lantern_inst.alive?
         if pc = player.self_or_ancestor?(PlayerController)
           pc.equip_weapon(lantern_inst)
         elsif player.has_method("equip_weapon")

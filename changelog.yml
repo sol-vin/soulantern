@@ -23,9 +23,25 @@ settings:
       title: "\U0001F6E0️ Chores & Tooling"
       bullet: •
 releases:
+- version: 0.1.20
+  date: "2026-12-17"
+  status: active
+  entries:
+  - type: chore
+    description: upgrade lapis to v0.6.0 on 4.8-rc1
+    bullet: •
+    badge: '[DEPS]'
+    hash: df318e3
+    author: Ian Rash
+  - type: fix
+    description: fix PowerShell block closing brace in Windows release staging
+    bullet: ✓
+    badge: '[CI]'
+    hash: 20e7e93
+    author: Ian Rash
 - version: 0.1.19
   date: "2026-11-27"
-  status: active
+  status: released
   entries:
   - type: fix
     description: fix PowerShell syntax in Windows release deliverable staging step

@@ -1,5 +1,5 @@
 name: soulantern
-version: 0.1.19
+version: 0.1.20
 authors:
   - Ian Rash <redcodefinal@gmail.com>
 license: MIT
@@ -7,7 +7,7 @@ license: MIT
 dependencies:
   lapis:
     github: sol-vin/lapis
-    branch: 4.8-rc1
+    branch: 4.8-stable
 
 targets:
   game:
